@@ -16,7 +16,7 @@ pub struct GestureConfig {
     max_duration: Option<u64>,
     max_distance: Option<f64>,
     min_distance: Option<f64>,
-    on_edge: Option<EdgeRequirement>,
+    on_edge: Option<Vec<EdgeRequirement>>,
 }
 
 impl GestureConfig {
@@ -118,22 +118,29 @@ impl GestureConfig {
     }
 
     fn is_on_screen_edge(&self, x: f64, y: f64, screen_width: f64, screen_height: f64) -> bool {
-        match self.on_edge {
-            Some(EdgeRequirement::Top(size)) => y <= size as f64,
-            Some(EdgeRequirement::Left(size)) => x <= size as f64,
-            Some(EdgeRequirement::Bottom(size)) => y >= (screen_height - size as f64),
-            Some(EdgeRequirement::Right(size)) => x >= (screen_width - size as f64),
-            None => true,
-        }
+        let Some(on_edge) = &self.on_edge else {
+            return true;
+        };
+
+        on_edge.iter().cloned().all(|r| {
+            r.top.map(|size| y <= size as f64).unwrap_or(true)
+                && r.left.map(|size| x <= size as f64).unwrap_or(true)
+                && r.bottom
+                    .map(|size| y >= (screen_height - size as f64))
+                    .unwrap_or(true)
+                && r.right
+                    .map(|size| x >= (screen_width - size as f64))
+                    .unwrap_or(true)
+        })
     }
 }
 
-#[derive(Deserialize, Debug)]
-pub enum EdgeRequirement {
-    Top(u32),
-    Left(u32),
-    Bottom(u32),
-    Right(u32),
+#[derive(Deserialize, Debug, Clone, Eq, PartialEq)]
+pub struct EdgeRequirement {
+    top: Option<u32>,
+    left: Option<u32>,
+    bottom: Option<u32>,
+    right: Option<u32>,
 }
 
 #[derive(Deserialize, Debug)]
