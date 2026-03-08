@@ -10,8 +10,6 @@ use std::os::unix::{
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use tracing::Level;
-use tracing_subscriber::FmtSubscriber;
 
 extern crate libc;
 use libc::{O_RDONLY, O_RDWR, O_WRONLY};
@@ -50,15 +48,15 @@ impl LibinputInterface for Interface {
 
 fn main() {
     let args = Args::parse();
+    tracing_subscriber::fmt::init();
 
-    let subscriber = FmtSubscriber::builder()
-        .with_max_level(Level::DEBUG)
-        .finish();
-
-    tracing::subscriber::set_global_default(subscriber).expect("setting default subscriber failed");
     let mut input = Libinput::new_with_udev(Interface);
-    input.udev_assign_seat("seat0").unwrap();
-    let (width, height) = get_output_dimensions().unwrap();
+    input
+        .udev_assign_seat("seat0")
+        .expect("Failed to obtain seat");
+    let (width, height) = get_output_dimensions().expect("Failed to obtain output dimensions");
+
+    tracing::debug!("Starting with {width}x{height}");
 
     let config = config::GesturesConfig::from_path(&args.config).unwrap();
     let mut state = GestureState::new(config, width as f64, height as f64);
@@ -71,6 +69,8 @@ fn main() {
         // Process events when available
         input.dispatch().unwrap();
         for event in &mut input {
+            tracing::debug!("Got event {:?}", event);
+
             match event {
                 InputEvent::Touch(TouchEvent::Motion(touch_event)) => {
                     state.update(
