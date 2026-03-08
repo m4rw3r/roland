@@ -4,7 +4,13 @@ use serde::Deserialize;
 
 #[derive(Deserialize, Debug)]
 pub struct GesturesConfig {
+    #[serde(default = "default_monitor")]
+    pub monitor: String,
     pub gestures: Vec<GestureConfig>,
+}
+
+fn default_monitor() -> String {
+    "eDP-1".to_string()
 }
 
 #[derive(Deserialize, Debug)]
@@ -179,6 +185,7 @@ mod tests {
         path.push("config.toml");
 
         let config = GesturesConfig::from_path(&path).unwrap();
+        assert_eq!(config.monitor, "eDP-1");
         println!("{:?}", config)
     }
 }

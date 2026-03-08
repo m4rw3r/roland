@@ -21,6 +21,10 @@ impl GestureState {
             screen_dimensions: (screen_width, screen_height),
         }
     }
+
+    pub fn set_screen_dimensions(&mut self, screen_width: f64, screen_height: f64) {
+        self.screen_dimensions = (screen_width, screen_height);
+    }
 }
 
 #[derive(Debug)]

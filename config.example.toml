@@ -1,3 +1,6 @@
+# Defaults to eDP-1 if omitted.
+monitor = "eDP-1"
+
  [[gestures]]
  num_fingers = 3
  kind = "SwipeDown"
