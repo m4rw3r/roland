@@ -177,15 +177,32 @@ fn is_horizontal(dx: f64, dy: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
     fn test_from_path() {
-        let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        path.push("config.toml");
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!("roland-config-{unique}.toml"));
+        std::fs::write(
+            &path,
+            r#"
+monitor = "eDP-1"
+
+[[gestures]]
+num_fingers = 2
+kind = "SwipeDown"
+action = "true"
+min_distance = 100.0
+"#,
+        )
+        .unwrap();
 
         let config = GesturesConfig::from_path(&path).unwrap();
         assert_eq!(config.monitor, "eDP-1");
-        println!("{:?}", config)
+
+        std::fs::remove_file(path).unwrap();
     }
 }

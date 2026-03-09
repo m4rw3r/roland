@@ -1,6 +1,6 @@
 use clap::Parser;
 use input::event::TouchEvent;
-use input::event::touch::TouchEventPosition;
+use input::event::touch::{TouchEventPosition, TouchEventSlot};
 use input::{Event as InputEvent, Libinput, LibinputInterface};
 use rustix::event::{PollFd, PollFlags, poll};
 use std::fs::{File, OpenOptions};
@@ -139,7 +139,7 @@ fn main() {
                 InputEvent::Touch(TouchEvent::Motion(touch_event)) => {
                     let display_state = active_display_state.unwrap_or(cached_display_state);
                     let (x, y) = get_touch_position(&touch_event, display_state);
-                    state.update(x, y);
+                    state.update(touch_event.seat_slot(), x, y);
                 }
                 InputEvent::Touch(TouchEvent::Down(touch_event)) => {
                     if let Some(display_state) = get_output_state(Some(&monitor)) {
@@ -157,11 +157,13 @@ fn main() {
                     );
 
                     let (x, y) = get_touch_position(&touch_event, cached_display_state);
-                    state.handle_touch_down(x, y);
+                    state.handle_touch_down(touch_event.seat_slot(), x, y);
                 }
-                InputEvent::Touch(TouchEvent::Up(_)) => {
-                    state.handle_touch_up();
-                    active_display_state = None;
+                InputEvent::Touch(TouchEvent::Up(touch_event)) => {
+                    state.handle_touch_up(touch_event.seat_slot());
+                    if state.is_idle() {
+                        active_display_state = None;
+                    }
                 }
                 _ => {}
             }
