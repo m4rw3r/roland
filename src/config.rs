@@ -1,3 +1,8 @@
+use std::io;
+use std::process::Command;
+use std::process::ExitStatus;
+use std::thread::JoinHandle;
+use std::thread;
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -27,11 +32,9 @@ pub struct GestureConfig {
 
 impl GestureConfig {
     pub fn run(&self) {
-        std::process::Command::new("sh")
-            .arg("-c")
-            .arg(&self.action)
-            .spawn()
-            .expect("Failed to execute command");
+        if let Err(error) = spawn(&self.action) {
+            tracing::error!(action = %self.action, %error, "Failed to execute action command");
+        }
     }
 
     pub fn should_trigger(
@@ -174,10 +177,34 @@ fn is_horizontal(dx: f64, dy: f64) -> bool {
     dx.abs() > dy.abs()
 }
 
+fn spawn(action: &str) -> io::Result<JoinHandle<io::Result<ExitStatus>>> {
+    let mut child = Command::new("sh").arg("-c").arg(action).spawn()?;
+    let action = action.to_string();
+
+    Ok(thread::spawn(move || {
+        let pid = child.id();
+        let status = child.wait();
+
+        match &status {
+            Ok(status) if status.success() => {
+                tracing::debug!(action = %action, pid, ?status, "Action command finished");
+            }
+            Ok(status) => {
+                tracing::warn!(action = %action, pid, ?status, "Action command exited with non-zero status");
+            }
+            Err(error) => {
+                tracing::warn!(action = %action, pid, %error, "Failed to wait on action command");
+            }
+        }
+
+        status
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::time::{SystemTime, UNIX_EPOCH, Duration, Instant};
 
     #[test]
     fn test_from_path() {
@@ -204,5 +231,23 @@ min_distance = 100.0
         assert_eq!(config.monitor, "eDP-1");
 
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn spawn_reaps_completed_child_process() {
+        let join_handle = spawn("exit 0").unwrap();
+        let status = join_handle.join().unwrap().unwrap();
+
+        assert!(status.success());
+    }
+
+    #[test]
+    fn spawn_allows_long_running_commands_to_finish() {
+        let started_at = Instant::now();
+        let join_handle = spawn("sleep 2").unwrap();
+        let status = join_handle.join().unwrap().unwrap();
+
+        assert!(status.success());
+        assert!(started_at.elapsed() >= Duration::from_secs(2));
     }
 }
